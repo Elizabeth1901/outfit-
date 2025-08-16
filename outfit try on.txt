@@ -1,0 +1,536 @@
+import React, { useMemo, useState } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  TextInput,
+  ScrollView,
+  StyleSheet,
+  SafeAreaView,
+  Alert,
+} from "react-native";
+
+/**
+ * Utilidades de color
+ */
+const HEX = {
+  skin: {
+    clara: "#F2D6CB",
+    media: "#D19C7C",
+    morena: "#8D5A3A",
+    oscura: "#5A3824",
+    profunda: "#3B2416",
+  },
+  hair: {
+    rubio: "#E6C267",
+    castaño: "#6B4F3A",
+    negro: "#1C1C1C",
+    pelirrojo: "#B55239",
+    gris: "#9AA0A6",
+  },
+  eyes: {
+    marrones: "#5C3A21",
+    azules: "#3B7FD4",
+    verdes: "#2F8F65",
+    avellana: "#6A4E2E",
+    grises: "#7F8C8D",
+  },
+};
+
+const OUTFITS = [
+  { id: "casual-1", nombre: "Casual fresco", top: "#2E86DE", bottom: "#2C3E50", ocasion: "casual" },
+  { id: "casual-2", nombre: "Neutros suaves", top: "#BDC3C7", bottom: "#7F8C8D", ocasion: "casual" },
+  { id: "smart-1", nombre: "Smart contrast", top: "#E74C3C", bottom: "#2C3E50", ocasion: "smart" },
+  { id: "smart-2", nombre: "Terrosos cálidos", top: "#A0522D", bottom: "#3E2723", ocasion: "smart" },
+  { id: "formal-1", nombre: "Formal clásico", top: "#FFFFFF", bottom: "#1C2833", ocasion: "formal" },
+  { id: "formal-2", nombre: "Monocromo", top: "#2C3E50", bottom: "#273746", ocasion: "formal" },
+  { id: "fiesta-1", nombre: "Fiesta vibrante", top: "#8E44AD", bottom: "#2C3E50", ocasion: "fiesta" },
+  { id: "sport-1", nombre: "Sport limpio", top: "#27AE60", bottom: "#212F3C", ocasion: "deportivo" },
+];
+
+// Convierte #RRGGBB a [r,g,b]
+function hexToRgb(hex) {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return [r, g, b];
+}
+
+// Luminancia relativa (sRGB)
+function luminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((c) => {
+    const cs = c / 255;
+    return cs <= 0.03928 ? cs / 12.92 : Math.pow((cs + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// Ratio de contraste WCAG (mayor = más contraste)
+function contrastRatio(hex1, hex2) {
+  const L1 = luminance(hex1);
+  const L2 = luminance(hex2);
+  const [hi, lo] = L1 > L2 ? [L1, L2] : [L2, L1];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * Componentes UI
+ */
+function Section({ title, children }) {
+  return (
+    <View style={{ marginBottom: 16 }}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function Chip({ label, selected, onPress }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.chip,
+        selected && { backgroundColor: "#1F8EF1", borderColor: "#1F8EF1" },
+      ]}
+    >
+      <Text style={[styles.chipText, selected && { color: "white" }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function NumberField({ label, value, onChangeText, placeholder }) {
+  return (
+    <View style={{ marginBottom: 8 }}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        keyboardType="numeric"
+        style={styles.input}
+      />
+    </View>
+  );
+}
+
+// Avatar construido con Views (sin imágenes externas)
+function Avatar({ skin, hair, eyes, top, bottom }) {
+  const skinHex = HEX.skin[skin] || HEX.skin.media;
+  const hairHex = HEX.hair[hair] || HEX.hair.castaño;
+  const eyesHex = HEX.eyes[eyes] || HEX.eyes.marrones;
+
+  return (
+    <View style={styles.avatarWrap}>
+      {/* Cabello */}
+      <View style={[styles.hair, { backgroundColor: hairHex }]} />
+      {/* Cabeza */}
+      <View style={[styles.head, { backgroundColor: skinHex }]}>
+        {/* Ojos */}
+        <View style={styles.eyesRow}>
+          <View style={[styles.eye, { backgroundColor: eyesHex }]} />
+          <View style={[styles.eye, { backgroundColor: eyesHex }]} />
+        </View>
+      </View>
+
+      {/* Torso (top) */}
+      <View style={[styles.torso, { backgroundColor: top }]} />
+
+      {/* Piernas (bottom) */}
+      <View style={styles.legsRow}>
+        <View style={[styles.leg, { backgroundColor: bottom }]} />
+        <View style={[styles.leg, { backgroundColor: bottom }]} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * App
+ */
+export default function App() {
+  const [step, setStep] = useState("perfil"); // 'perfil' | 'catalogo' | 'probar' | 'favoritos'
+  const [perfil, setPerfil] = useState({
+    genero: "mujer", // 'mujer' | 'hombre'
+    piel: "media",
+    cabello: "castaño",
+    ojos: "marrones",
+    altura: "",
+    peso: "",
+  });
+
+  const [seleccion, setSeleccion] = useState(null);
+  const [favoritos, setFavoritos] = useState([]);
+
+  const recomendaciones = useMemo(() => {
+    const skinHex = HEX.skin[perfil.piel] || HEX.skin.media;
+    // puntuamos atuendos por contraste del top con la piel
+    const scored = OUTFITS.map((o) => ({
+      ...o,
+      score: contrastRatio(o.top, skinHex),
+    })).sort((a, b) => b.score - a.score);
+    return scored.slice(0, 6);
+  }, [perfil.piel]);
+
+  const puedeContinuar =
+    perfil.genero &&
+    perfil.piel &&
+    perfil.cabello &&
+    perfil.ojos &&
+    perfil.altura &&
+    perfil.peso;
+
+  function guardarFavorito(outfit) {
+    if (favoritos.some((f) => f.id === outfit.id)) {
+      Alert.alert("Ya está en favoritos");
+      return;
+    }
+    setFavoritos((prev) => [...prev, outfit]);
+    Alert.alert("Guardado en favoritos");
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.container}>
+        <Text style={styles.title}>Outfit Try-On (MVP)</Text>
+
+        {step === "perfil" && (
+          <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+            <Section title="Género">
+              <View style={styles.row}>
+                {["mujer", "hombre"].map((g) => (
+                  <Chip
+                    key={g}
+                    label={g}
+                    selected={perfil.genero === g}
+                    onPress={() => setPerfil((p) => ({ ...p, genero: g }))}
+                  />
+                ))}
+              </View>
+            </Section>
+
+            <Section title="Color de piel">
+              <View style={styles.row}>
+                {Object.keys(HEX.skin).map((k) => (
+                  <Chip
+                    key={k}
+                    label={k}
+                    selected={perfil.piel === k}
+                    onPress={() => setPerfil((p) => ({ ...p, piel: k }))}
+                  />
+                ))}
+              </View>
+            </Section>
+
+            <Section title="Color de cabello">
+              <View style={styles.row}>
+                {Object.keys(HEX.hair).map((k) => (
+                  <Chip
+                    key={k}
+                    label={k}
+                    selected={perfil.cabello === k}
+                    onPress={() => setPerfil((p) => ({ ...p, cabello: k }))}
+                  />
+                ))}
+              </View>
+            </Section>
+
+            <Section title="Color de ojos">
+              <View style={styles.row}>
+                {Object.keys(HEX.eyes).map((k) => (
+                  <Chip
+                    key={k}
+                    label={k}
+                    selected={perfil.ojos === k}
+                    onPress={() => setPerfil((p) => ({ ...p, ojos: k }))}
+                  />
+                ))}
+              </View>
+            </Section>
+
+            <Section title="Medidas">
+              <NumberField
+                label="Altura (cm)"
+                value={perfil.altura}
+                placeholder="ej. 170"
+                onChangeText={(t) => setPerfil((p) => ({ ...p, altura: t }))}
+              />
+              <NumberField
+                label="Peso (kg)"
+                value={perfil.peso}
+                placeholder="ej. 70"
+                onChangeText={(t) => setPerfil((p) => ({ ...p, peso: t }))}
+              />
+            </Section>
+
+            <Pressable
+              disabled={!puedeContinuar}
+              onPress={() => setStep("catalogo")}
+              style={[styles.btn, !puedeContinuar && styles.btnDisabled]}
+            >
+              <Text style={styles.btnText}>Continuar a catálogo</Text>
+            </Pressable>
+          </ScrollView>
+        )}
+
+        {step === "catalogo" && (
+          <View style={{ flex: 1 }}>
+            <Text style={styles.subtitle}>Recomendados para ti</Text>
+            <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+              {recomendaciones.map((o) => (
+                <View key={o.id} style={styles.card}>
+                  <View style={styles.previewRow}>
+                    <View style={[styles.previewTop, { backgroundColor: o.top }]} />
+                    <View
+                      style={[styles.previewBottom, { backgroundColor: o.bottom }]}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>{o.nombre}</Text>
+                    <Text style={styles.cardSub}>
+                      Ocasión: {o.ocasion} · Contraste: {o.score.toFixed(2)}
+                    </Text>
+                  </View>
+                  <View style={{ gap: 8 }}>
+                    <Pressable
+                      onPress={() => {
+                        setSeleccion(o);
+                        setStep("probar");
+                      }}
+                      style={styles.smallBtn}
+                    >
+                      <Text style={styles.smallBtnText}>Probar</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => guardarFavorito(o)}
+                      style={[styles.smallBtn, { backgroundColor: "#8E44AD" }]}
+                    >
+                      <Text style={styles.smallBtnText}>Favorito</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+
+            <View style={styles.footerBar}>
+              <Pressable style={styles.footerBtn} onPress={() => setStep("perfil")}>
+                <Text style={styles.footerBtnText}>← Perfil</Text>
+              </Pressable>
+              <Pressable style={styles.footerBtn} onPress={() => setStep("favoritos")}>
+                <Text style={styles.footerBtnText}>⭐ Favoritos ({favoritos.length})</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {step === "probar" && seleccion && (
+          <View style={{ flex: 1 }}>
+            <Text style={styles.subtitle}>Vista previa</Text>
+
+            <View style={{ alignItems: "center", marginTop: 12 }}>
+              <Avatar
+                skin={perfil.piel}
+                hair={perfil.cabello}
+                eyes={perfil.ojos}
+                top={seleccion.top}
+                bottom={seleccion.bottom}
+              />
+            </View>
+
+            <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
+              <Text style={styles.cardTitle}>{seleccion.nombre}</Text>
+              <Text style={{ color: "#555", marginTop: 4 }}>
+                Ocasión: {seleccion.ocasion}
+              </Text>
+            </View>
+
+            <View style={styles.footerBar}>
+              <Pressable style={styles.footerBtn} onPress={() => setStep("catalogo")}>
+                <Text style={styles.footerBtnText}>← Cambiar</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.footerBtn, { backgroundColor: "#27AE60" }]}
+                onPress={() => guardarFavorito(seleccion)}
+              >
+                <Text style={styles.footerBtnText}>Guardar</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {step === "favoritos" && (
+          <View style={{ flex: 1 }}>
+            <Text style={styles.subtitle}>Tus favoritos</Text>
+            {favoritos.length === 0 ? (
+              <Text style={{ padding: 16, color: "#666" }}>
+                Aún no tienes atuendos guardados.
+              </Text>
+            ) : (
+              <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+                {favoritos.map((o) => (
+                  <View key={o.id} style={styles.card}>
+                    <View style={styles.previewRow}>
+                      <View style={[styles.previewTop, { backgroundColor: o.top }]} />
+                      <View
+                        style={[styles.previewBottom, { backgroundColor: o.bottom }]}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>{o.nombre}</Text>
+                      <Text style={styles.cardSub}>Ocasión: {o.ocasion}</Text>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
+            <View style={styles.footerBar}>
+              <Pressable style={styles.footerBtn} onPress={() => setStep("catalogo")}>
+                <Text style={styles.footerBtnText}>← Catálogo</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/**
+ * Estilos
+ */
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#F9FAFB" },
+  container: { flex: 1, padding: 16 },
+  title: {
+    fontSize: 22,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 18,
+    fontWeight: "600",
+    paddingHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  sectionTitle: { fontWeight: "600", marginBottom: 8, fontSize: 16 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#D0D5DD",
+    backgroundColor: "white",
+  },
+  chipText: { fontSize: 14, color: "#111" },
+  label: { marginBottom: 4, color: "#444" },
+  input: {
+    borderWidth: 1,
+    borderColor: "#D0D5DD",
+    backgroundColor: "white",
+    padding: 10,
+    borderRadius: 10,
+  },
+  btn: {
+    marginTop: 8,
+    backgroundColor: "#1F8EF1",
+    padding: 14,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  btnDisabled: { opacity: 0.5 },
+  btnText: { color: "white", fontWeight: "600" },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "white",
+    padding: 12,
+    marginHorizontal: 16,
+    marginVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  cardTitle: { fontWeight: "600", fontSize: 16 },
+  cardSub: { color: "#6B7280", marginTop: 4 },
+  previewRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  previewTop: { width: 24, height: 18, borderRadius: 4 },
+  previewBottom: { width: 24, height: 18, borderRadius: 4, opacity: 0.9 },
+  smallBtn: {
+    backgroundColor: "#1F8EF1",
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  smallBtnText: { color: "white", fontWeight: "600", fontSize: 12 },
+
+  footerBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: 12,
+    flexDirection: "row",
+    gap: 12,
+    backgroundColor: "rgba(255,255,255,0.96)",
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+    justifyContent: "space-between",
+  },
+  footerBtn: {
+    flex: 1,
+    backgroundColor: "#111827",
+    padding: 12,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  footerBtnText: { color: "white", fontWeight: "600" },
+
+  // Avatar
+  avatarWrap: { alignItems: "center", marginTop: 8 },
+  hair: {
+    width: 120,
+    height: 26,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
+  },
+  head: {
+    width: 90,
+    height: 90,
+    borderRadius: 90,
+    marginTop: -10,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "rgba(0,0,0,0.05)",
+  },
+  eyesRow: {
+    flexDirection: "row",
+    gap: 22,
+    marginTop: 16,
+  },
+  eye: { width: 10, height: 10, borderRadius: 10 },
+  torso: {
+    width: 160,
+    height: 120,
+    borderRadius: 16,
+    marginTop: 8,
+  },
+  legsRow: {
+    flexDirection: "row",
+    gap: 16,
+    marginTop: 8,
+  },
+  leg: {
+    width: 60,
+    height: 110,
+    borderRadius: 12,
+  },
+});
