@@ -1,0 +1,139 @@
+import React, { useState } from "react";
+import "./App.css";
+
+function App() {
+  const [genero, setGenero] = useState("Mujer");
+  const [piel, setPiel] = useState("Clara");
+  const [cabello, setCabello] = useState("Negro");
+  const [ojos, setOjos] = useState("Marrón");
+  const [estacion, setEstacion] = useState("Primavera");
+  const [resultado, setResultado] = useState("");
+
+  const generarAtuendo = () => {
+    let sugerencia = "";
+
+    // Ejemplos básicos (puedes agregar más combinaciones después)
+    if (genero === "Mujer" && estacion === "Primavera") {
+      sugerencia =
+        "🌸 Un vestido floral ligero con sandalias cómodas y accesorios en tonos pastel.";
+    } else if (genero === "Hombre" && estacion === "Primavera") {
+      sugerencia =
+        "👕 Una camisa de lino clara con pantalones beige y zapatos casuales.";
+    } else if (genero === "Mujer" && estacion === "Verano") {
+      sugerencia =
+        "☀️ Blusa fresca sin mangas con falda ligera y sombrero de ala ancha.";
+    } else if (genero === "Hombre" && estacion === "Verano") {
+      sugerencia =
+        "☀️ Camiseta de algodón clara con shorts y sandalias cómodas.";
+    } else if (genero === "Mujer" && estacion === "Otoño") {
+      sugerencia =
+        "🍂 Suéter acogedor con jeans ajustados y botas cortas marrones.";
+    } else if (genero === "Hombre" && estacion === "Otoño") {
+      sugerencia =
+        "🍂 Chaqueta ligera marrón con camiseta básica y pantalón oscuro.";
+    } else if (genero === "Mujer" && estacion === "Invierno") {
+      sugerencia =
+        "❄️ Abrigo largo oscuro con bufanda elegante y botas altas.";
+    } else if (genero === "Hombre" && estacion === "Invierno") {
+      sugerencia =
+        "❄️ Suéter de lana con chaqueta gruesa, bufanda y botas resistentes.";
+    } else {
+      sugerencia = "👗 Atuendo casual adaptado a tu estilo.";
+    }
+
+    // Personalización extra según piel/cabello/ojos
+    sugerencia += ` Además, con tu tono de piel ${piel.toLowerCase()}, cabello ${cabello.toLowerCase()} y ojos ${ojos.toLowerCase()}, te recomiendo colores que resalten tus rasgos.`;
+
+    setResultado(sugerencia);
+  };
+
+  return (
+    <div className="App" style={{ fontFamily: "Arial, sans-serif", padding: "20px" }}>
+      <h1>👗👔 Asistente de Atuendos</h1>
+      <p>Encuentra el atuendo perfecto para ti. Llena tus datos y ¡descúbrelo!</p>
+
+      <div style={{ display: "grid", gap: "10px", maxWidth: "400px", margin: "auto" }}>
+        <label>
+          Género:
+          <select value={genero} onChange={(e) => setGenero(e.target.value)}>
+            <option>Mujer</option>
+            <option>Hombre</option>
+          </select>
+        </label>
+
+        <label>
+          Tono de Piel:
+          <select value={piel} onChange={(e) => setPiel(e.target.value)}>
+            <option>Clara</option>
+            <option>Media</option>
+            <option>Morena</option>
+            <option>Oscura</option>
+          </select>
+        </label>
+
+        <label>
+          Color de Cabello:
+          <select value={cabello} onChange={(e) => setCabello(e.target.value)}>
+            <option>Negro</option>
+            <option>Castaño</option>
+            <option>Rubio</option>
+            <option>Pelirrojo</option>
+            <option>Gris</option>
+          </select>
+        </label>
+
+        <label>
+          Color de Ojos:
+          <select value={ojos} onChange={(e) => setOjos(e.target.value)}>
+            <option>Marrón</option>
+            <option>Azules</option>
+            <option>Verdes</option>
+            <option>Avellana</option>
+            <option>Grises</option>
+          </select>
+        </label>
+
+        <label>
+          Estación del Año:
+          <select value={estacion} onChange={(e) => setEstacion(e.target.value)}>
+            <option>Primavera</option>
+            <option>Verano</option>
+            <option>Otoño</option>
+            <option>Invierno</option>
+          </select>
+        </label>
+
+        <button
+          onClick={generarAtuendo}
+          style={{
+            padding: "10px",
+            backgroundColor: "#007BFF",
+            color: "white",
+            border: "none",
+            borderRadius: "5px",
+            cursor: "pointer",
+          }}
+        >
+          Generar Atuendo
+        </button>
+      </div>
+
+      {resultado && (
+        <div
+          style={{
+            marginTop: "20px",
+            padding: "15px",
+            border: "1px solid #ddd",
+            borderRadius: "8px",
+            backgroundColor: "#f9f9f9",
+          }}
+        >
+          <h2>✨ Tu Sugerencia de Atuendo</h2>
+          <p>{resultado}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
